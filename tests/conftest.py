@@ -32,6 +32,7 @@ def mock_meshcore():
     # Contact-related commands
     mock.commands.get_contacts = AsyncMock()
     mock.commands.send_msg = AsyncMock()
+    mock.commands.send_msg_with_retry = AsyncMock()
 
     # Channel-related commands
     mock.commands.send_chan_msg = AsyncMock()
@@ -66,21 +67,21 @@ def sample_contacts():
     """Provide sample contact data for testing."""
     return [
         {
-            "pubkey": "abc123",
+            "public_key": "abc123",
             "name": "Alice",
             "adv_name": "Alice",
             "type": 0,
             "last_seen": 1234567890,
         },
         {
-            "pubkey": "def456",
+            "public_key": "def456",
             "name": "Bob",
             "adv_name": "Bob",
             "type": 0,
             "last_seen": 1234567800,
         },
         {
-            "pubkey": "ghi789",
+            "public_key": "ghi789",
             "name": "Room1",
             "adv_name": "Room1",
             "type": 3,  # Room server

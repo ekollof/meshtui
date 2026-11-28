@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### BLE pairing
+- Reworked the BLE connection dialog into a two-step flow: pick a device, then enter the PIN in a focused prompt. The PIN field is no longer buried below the scan list, and **No PIN** / **Esc** make already-paired devices and backtracking straightforward.
+
 ### Desktop notifications
 - Switched from `notify2`/`dbus-python` to **jeepney**, a pure-Python D-Bus client. Notifications now work without `notify-send`, native build packages, or the `notifications` extra; they are enabled automatically when a freedesktop notification daemon is available on the session bus.
 

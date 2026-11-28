@@ -382,6 +382,13 @@ TextArea:focus {
     margin: 1 0;
 }
 
+#ble-pair-device {
+    background: $surface;
+    border: solid $primary;
+    padding: 0 1;
+    margin: 1 0;
+}
+
 /* Serial Connector Dialog */
 #serial-connect-dialog {
     background: $panel;
@@ -407,21 +414,31 @@ TextArea:focus {
     color: $text-muted;
 }
 
-#scan-status {
+#scan-status,
+#pair-status {
     margin: 1 0;
     color: $text-muted;
 }
 
-#dialog-buttons {
+#dialog-buttons,
+#ble-pick-buttons,
+#ble-pair-buttons {
     layout: horizontal;
     height: 5;
     margin-top: 1;
 }
 
-#dialog-buttons Button {
+#dialog-buttons Button,
+#ble-pick-buttons Button,
+#ble-pair-buttons Button {
     width: 1fr;
     height: 3;
     margin: 0 1;
+}
+
+#ble-pick-buttons Button,
+#ble-pair-buttons Button {
+    min-width: 0;
 }
 
 /* Contact Info Tab Styles */
@@ -665,13 +682,18 @@ App.compact #contact-notes-input {
 }
 
 App.compact #contact-actions-buttons,
-App.compact #dialog-buttons {
+App.compact #dialog-buttons,
+App.compact #ble-pick-buttons,
+App.compact #ble-pair-buttons {
     height: 3;
 }
 
 App.compact #contact-actions-buttons Button,
-App.compact #dialog-buttons Button {
+App.compact #dialog-buttons Button,
+App.compact #ble-pick-buttons Button,
+App.compact #ble-pair-buttons Button {
     height: 1;
+    padding: 0 1;
 }
 
 App.compact #node-list-container {

@@ -1587,56 +1587,90 @@ class MeshTUI(App):
         from textual.screen import ModalScreen
 
         class BLEScannerScreen(ModalScreen):
-            """Modal for scanning and selecting BLE devices."""
+            """Two-step modal for selecting and pairing BLE devices."""
+
+            def __init__(self):
+                super().__init__()
+                self._pairing = False
+                self._selected_address = ""
+                self._selected_name = ""
 
             def compose(self):
                 with VerticalScroll(id="ble-scanner-dialog"):
-                    yield Static("[bold cyan]BLE Device Connection[/bold cyan]")
-                    yield Static(
-                        "Scan for new devices or enter address of paired device",
-                        classes="help-text",
-                    )
-                    yield Static(
-                        "[yellow]KDE/GNOME: If connection fails, unpair device in system Bluetooth settings first[/yellow]",
-                        classes="help-text",
-                    )
-
-                    yield Label("Known Device Address (if already paired):")
-                    yield Input(
-                        placeholder="E1:C7:FD:AB:2B:DB or leave blank to scan",
-                        id="ble-address-input",
-                    )
-
-                    yield Static("Or scan for devices:", classes="section-label")
-                    yield Static("Scanning for MeshCore devices...", id="scan-status")
-                    yield ListView(id="ble-devices-list")
-
-                    yield Label("BLE PIN:")
-                    yield Static(
-                        "Required for first connection, optional if already paired",
-                        classes="help-text",
-                    )
-                    yield Input(
-                        placeholder="Enter PIN from device screen (or leave blank if paired)",
-                        id="ble-pin-input",
-                        password=False,
-                    )
-                    with Horizontal(id="dialog-buttons"):
-                        yield Button(
-                            "Connect", id="connect-addr-btn", variant="success"
+                    with Vertical(id="ble-pick-step"):
+                        yield Static("[bold cyan]BLE Device Connection[/bold cyan]")
+                        yield Static(
+                            "Scan for new devices or enter the address of a paired device.",
+                            classes="help-text",
                         )
-                        yield Button("Rescan", id="rescan-btn", variant="primary")
-                        yield Button("Close", id="close-scan-btn", variant="default")
+                        yield Static(
+                            "[yellow]KDE/GNOME: If pairing fails, unpair the device in system Bluetooth settings first[/yellow]",
+                            classes="help-text",
+                        )
+
+                        yield Label("Known device address (if already paired):")
+                        yield Input(
+                            placeholder="E1:C7:FD:AB:2B:DB or leave blank to scan",
+                            id="ble-address-input",
+                        )
+
+                        yield Static("Or scan for devices:", classes="section-label")
+                        yield Static(
+                            "Scanning for MeshCore devices...", id="scan-status"
+                        )
+                        yield ListView(id="ble-devices-list")
+
+                        with Horizontal(id="ble-pick-buttons"):
+                            yield Button(
+                                "Connect", id="connect-addr-btn", variant="success"
+                            )
+                            yield Button(
+                                "Rescan", id="rescan-btn", variant="primary"
+                            )
+                            yield Button(
+                                "Close", id="close-scan-btn", variant="default"
+                            )
+
+                    with Vertical(id="ble-pair-step"):
+                        yield Static("[bold cyan]Pair BLE Device[/bold cyan]")
+                        yield Static("", id="ble-pair-device")
+                        yield Static(
+                            "Enter the PIN shown on the device screen, or connect without a PIN if it is already paired.",
+                            classes="help-text",
+                        )
+                        yield Label("BLE PIN:")
+                        yield Input(
+                            placeholder="PIN from the device screen (or leave blank)",
+                            id="ble-pin-input",
+                        )
+                        yield Static("", id="pair-status")
+                        with Horizontal(id="ble-pair-buttons"):
+                            yield Button(
+                                "Connect",
+                                id="ble-pair-connect-btn",
+                                variant="success",
+                            )
+                            yield Button(
+                                "No PIN",
+                                id="ble-pair-no-pin-btn",
+                                variant="default",
+                            )
+                            yield Button(
+                                "Back", id="ble-pair-back-btn", variant="default"
+                            )
 
             def on_mount(self):
                 """Load saved address and schedule background scan."""
+                self.query_one("#ble-pair-step").display = False
+                self.query_one("#ble-address-input", Input).focus()
+
                 # Try to load saved BLE address
                 saved_address = self.app.connection.ble_transport.get_saved_address()
                 if saved_address:
                     address_input = self.query_one("#ble-address-input", Input)
                     address_input.value = saved_address
                     self.query_one("#scan-status", Static).update(
-                        f"Last connected: {saved_address}. Click Connect or Rescan."
+                        f"Last connected: {saved_address}. Press Enter or click Connect."
                     )
                 else:
                     # Run scan in background task so dialog shows immediately
@@ -1655,10 +1689,12 @@ class MeshTUI(App):
                     devices = await self.app.connection.ble_transport.scan_devices(
                         timeout=5.0
                     )
+                    if not self.is_attached:
+                        return
 
                     if devices:
                         status.update(
-                            f"Found {len(devices)} MeshCore device(s). Click to connect:"
+                            f"Found {len(devices)} MeshCore device(s). Select one to pair:"
                         )
                         for device in devices:
                             name = device.get("name", "Unknown")
@@ -1671,6 +1707,7 @@ class MeshTUI(App):
                             safe_id = f"ble-{address.replace(':', '-')}"
                             item = ListItem(Static(device_text), id=safe_id)
                             item.device_address = address  # Store address for later
+                            item.device_name = name
                             devices_list.append(item)
                     else:
                         status.update("No MeshCore BLE devices found. Try Rescan.")
@@ -1680,51 +1717,98 @@ class MeshTUI(App):
                     status.update(f"Error scanning: {e}")
 
             @on(ListView.Selected, "#ble-devices-list")
-            async def connect_to_device(self, event: ListView.Selected):
-                """Connect to selected BLE device."""
+            def select_device(self, event: ListView.Selected):
+                """Continue to the PIN prompt for the selected device."""
                 if event.item and hasattr(event.item, "device_address"):
                     address = event.item.device_address
-                    pin_input = self.query_one("#ble-pin-input", Input)
-                    pin = pin_input.value.strip()
+                    name = getattr(event.item, "device_name", address)
+                    self.query_one("#ble-address-input", Input).value = address
+                    self._show_pair_step(address, name)
 
-                    if not pin:
-                        status = self.query_one("#scan-status", Static)
-                        status.update(
-                            "[red]Please enter the PIN shown on the device screen[/red]"
-                        )
-                        return
+            def _show_pair_step(self, address: str, name: str = ""):
+                """Show the focused PIN prompt for a device."""
+                self._pairing = True
+                self._selected_address = address
+                self._selected_name = name or address
 
-                    self.app.logger.info(
-                        f"Connecting to BLE device: {address} with PIN"
-                    )
+                from rich.markup import escape
 
-                    status = self.query_one("#scan-status", Static)
-                    status.update(f"Connecting to {address} with PIN...")
+                device_text = f"[bold]{escape(self._selected_name)}[/bold]"
+                if self._selected_name != address:
+                    device_text += f"\n[dim]{escape(address)}[/dim]"
+                self.query_one("#ble-pair-device", Static).update(device_text)
+                self.query_one("#pair-status", Static).update("")
 
-                    # Disconnect if already connected
+                pin_input = self.query_one("#ble-pin-input", Input)
+                pin_input.value = ""
+                self.query_one("#ble-pick-step").display = False
+                self.query_one("#ble-pair-step").display = True
+                self.query_one("#ble-scanner-dialog", VerticalScroll).scroll_home(
+                    animate=False
+                )
+                pin_input.focus()
+
+            def _show_pick_step(self):
+                """Return to the device picker."""
+                self._pairing = False
+                self.query_one("#ble-pair-step").display = False
+                self.query_one("#ble-pick-step").display = True
+                self.query_one("#ble-scanner-dialog", VerticalScroll).scroll_home(
+                    animate=False
+                )
+                self.query_one("#ble-address-input", Input).focus()
+
+            async def _connect_selected(self, pin: Optional[str]) -> None:
+                """Connect to the selected device with an optional PIN."""
+                address = self._selected_address
+                if not address:
+                    return
+
+                status = self.query_one("#pair-status", Static)
+                mode = "with PIN" if pin else "without PIN"
+                self.app.logger.info(
+                    f"Connecting to BLE device: {address} ({mode})"
+                )
+                status.update(f"Connecting to {address} ({mode})...")
+
+                try:
                     if self.app.connection.is_connected():
                         await self.app.connection.disconnect()
 
-                    # Connect to selected device with PIN
                     success = await self.app.connection.connect_ble(
                         address=address, pin=pin
                     )
 
-                    if success:
-                        self.app.logger.info(f"✓ Connected to {address}")
-                        status.update("✓ Connected, discovering nodes...")
-                        # Send advertisement to discover other nodes
-                        await self.app.connection.send_advertisement(hops=3)
-                        # Update UI
-                        await self.app.update_contacts()
-                        await self.app.update_channels()
-                        status.update(f"✓ Connected to {address}")
-                        # Close dialog after successful connection
-                        await asyncio.sleep(1)
-                        self.dismiss()
-                    else:
+                    if not success:
                         self.app.logger.error(f"✗ Failed to connect to {address}")
-                        status.update("✗ Connection failed. Check PIN and try again.")
+                        status.update(
+                            "[red]✗ Connection failed. Check the PIN and try again.[/red]"
+                        )
+                        self.query_one("#ble-pin-input", Input).focus()
+                        return
+
+                    self.app.logger.info(f"✓ Connected to {address}")
+                    status.update("✓ Connected, discovering nodes...")
+                    try:
+                        await self.app.connection.send_advertisement(hops=3)
+                    except Exception as e:
+                        self.app.logger.warning(
+                            f"Connected but advertisement failed: {e}"
+                        )
+                    try:
+                        await self.app._refresh_after_connect()
+                    except Exception as e:
+                        self.app.logger.error(
+                            f"Connected but UI refresh failed: {e}"
+                        )
+                    status.update(f"✓ Connected to {address}")
+                    await asyncio.sleep(1)
+                    self.dismiss()
+
+                except Exception as e:
+                    self.app.logger.error(f"BLE connection failed: {e}")
+                    status.update(f"[red]✗ Connection failed: {e}[/red]")
+                    self.query_one("#ble-pin-input", Input).focus()
 
             @on(Button.Pressed, "#rescan-btn")
             def rescan(self):
@@ -1732,50 +1816,41 @@ class MeshTUI(App):
                 asyncio.create_task(self.scan_devices())
 
             @on(Button.Pressed, "#connect-addr-btn")
-            async def connect_by_address(self):
-                """Connect to a device by address."""
-                address_input = self.query_one("#ble-address-input", Input)
-                pin_input = self.query_one("#ble-pin-input", Input)
-                status = self.query_one("#scan-status", Static)
-
-                address = address_input.value.strip()
-                pin = pin_input.value.strip() or None  # None if empty
-
+            def connect_by_address(self):
+                """Continue to the PIN prompt using the entered address."""
+                address = self.query_one("#ble-address-input", Input).value.strip()
                 if not address:
-                    status.update(
-                        "[red]Please enter a BLE address or scan for devices[/red]"
+                    self.query_one("#scan-status", Static).update(
+                        "[red]Please enter a BLE address or select a device[/red]"
                     )
                     return
+                self._show_pair_step(address)
 
-                self.app.logger.info(
-                    f"Connecting to BLE address: {address}"
-                    + (" with PIN" if pin else " (no PIN)")
-                )
-                status.update(f"Connecting to {address}...")
+            @on(Input.Submitted, "#ble-address-input")
+            def connect_address_on_enter(self):
+                """Continue to the PIN prompt when Enter is pressed."""
+                self.connect_by_address()
 
-                # Disconnect if already connected
-                if self.app.connection.is_connected():
-                    await self.app.connection.disconnect()
+            @on(Button.Pressed, "#ble-pair-connect-btn")
+            async def connect_with_pin(self):
+                """Connect using the PIN entered in the pairing step."""
+                pin = self.query_one("#ble-pin-input", Input).value.strip() or None
+                await self._connect_selected(pin)
 
-                # Connect to specified address
-                success = await self.app.connection.connect_ble(
-                    address=address, pin=pin
-                )
+            @on(Input.Submitted, "#ble-pin-input")
+            async def connect_pin_on_enter(self):
+                """Connect when Enter is pressed in the PIN field."""
+                await self.connect_with_pin()
 
-                if success:
-                    self.app.logger.info(f"✓ Connected to {address}")
-                    status.update(f"✓ Connected to {address}")
-                    # Update UI
-                    await self.app.update_contacts()
-                    await self.app.update_channels()
-                    # Close dialog after successful connection
-                    await asyncio.sleep(1)
-                    self.dismiss()
-                else:
-                    self.app.logger.error(f"✗ Failed to connect to {address}")
-                    status.update(
-                        "✗ Connection failed. Check address/PIN and try again."
-                    )
+            @on(Button.Pressed, "#ble-pair-no-pin-btn")
+            async def connect_without_pin(self):
+                """Connect without a PIN for devices already paired by the OS."""
+                await self._connect_selected(None)
+
+            @on(Button.Pressed, "#ble-pair-back-btn")
+            def back_to_picker(self):
+                """Return to the device picker."""
+                self._show_pick_step()
 
             @on(Button.Pressed, "#close-scan-btn")
             def close_scanner(self):
@@ -1783,8 +1858,12 @@ class MeshTUI(App):
                 self.dismiss()
 
             def on_key(self, event):
-                """Close dialog on Escape key."""
-                if event.key == "escape":
+                """Escape goes back to the picker, or closes the dialog."""
+                if event.key != "escape":
+                    return
+                if self._pairing:
+                    self._show_pick_step()
+                else:
                     self.dismiss()
 
         self.push_screen(BLEScannerScreen())

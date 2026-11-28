@@ -210,7 +210,7 @@ class TestMessageDatabase:
 
         contact = db.get_contact_by_name("Room1")
         assert contact is not None
-        assert contact["pubkey"] == "ghi789"
+        assert contact["public_key"] == "ghi789"
         assert contact["type"] == 3  # Room server
 
     def test_get_all_contacts(self, temp_db_path, sample_contacts):

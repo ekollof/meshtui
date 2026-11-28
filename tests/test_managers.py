@@ -56,13 +56,7 @@ class TestContactManager:
     def test_get_by_name(self, mock_meshcore, sample_contacts):
         """Test retrieving contact by name."""
         manager = ContactManager(mock_meshcore)
-        # Update contacts to include public_key field
-        contacts_with_pubkey = []
-        for c in sample_contacts:
-            contact = c.copy()
-            contact['public_key'] = contact.pop('pubkey')
-            contacts_with_pubkey.append(contact)
-        manager.contacts = contacts_with_pubkey
+        manager.contacts = sample_contacts
 
         contact = manager.get_by_name("Bob")
 
@@ -72,12 +66,7 @@ class TestContactManager:
     def test_get_by_name_not_found(self, mock_meshcore, sample_contacts):
         """Test retrieving non-existent contact."""
         manager = ContactManager(mock_meshcore)
-        contacts_with_pubkey = []
-        for c in sample_contacts:
-            contact = c.copy()
-            contact['public_key'] = contact.pop('pubkey')
-            contacts_with_pubkey.append(contact)
-        manager.contacts = contacts_with_pubkey
+        manager.contacts = sample_contacts
 
         contact = manager.get_by_name("Charlie")
 
@@ -86,12 +75,7 @@ class TestContactManager:
     def test_get_by_key(self, mock_meshcore, sample_contacts):
         """Test retrieving contact by public key."""
         manager = ContactManager(mock_meshcore)
-        contacts_with_pubkey = []
-        for c in sample_contacts:
-            contact = c.copy()
-            contact['public_key'] = contact.pop('pubkey')
-            contacts_with_pubkey.append(contact)
-        manager.contacts = contacts_with_pubkey
+        manager.contacts = sample_contacts
 
         contact = manager.get_by_key("abc123")
 
@@ -101,12 +85,7 @@ class TestContactManager:
     def test_get_by_key_prefix_match(self, mock_meshcore, sample_contacts):
         """Test retrieving contact by partial public key."""
         manager = ContactManager(mock_meshcore)
-        contacts_with_pubkey = []
-        for c in sample_contacts:
-            contact = c.copy()
-            contact['public_key'] = contact.pop('pubkey')
-            contacts_with_pubkey.append(contact)
-        manager.contacts = contacts_with_pubkey
+        manager.contacts = sample_contacts
 
         contact = manager.get_by_key("abc")  # Partial key
 
@@ -146,13 +125,22 @@ class TestContactManager:
 
         mock_result = Mock()
         mock_result.type = Mock()  # Not ERROR type
-        mock_meshcore.commands.send_msg.return_value = mock_result
+        mock_result.payload = {"expected_ack": b"\x01\x02"}
+        mock_meshcore.commands.send_msg_with_retry.return_value = mock_result
 
         result = await manager.send_message("Alice", "Hello!")
 
-        mock_meshcore.commands.send_msg.assert_called_once_with("abc123", "Hello!")
+        mock_meshcore.commands.send_msg_with_retry.assert_called_once_with(
+            "abc123",
+            "Hello!",
+            max_attempts=3,
+            max_flood_attempts=2,
+            flood_after=2,
+            min_timeout=5,
+        )
         assert result is not None
         assert result['status'] == 'sent'
+        assert result["expected_ack"] == b"\x01\x02"
 
 
 class TestChannelManager:
