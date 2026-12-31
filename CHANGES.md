@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Version 0.2.12 (2026-12-31)
+
 ### TCP proxy robustness
 - The proxy now honors its `auto_reconnect` / `reconnect_delay` / `max_reconnect_attempts` config (previously parsed but unused): a missing or dropped serial device is retried in the background while TCP clients stay connected, and the daemon exits nonzero after the attempt budget is exhausted. `max_clients` is enforced, TCP frame parsing resyncs on the frame marker, broadcasts no longer stall behind one slow client, and serial frames are dispatched in wire order through a queue.
 - Fixed a serial connect hang: an RTS ioctl failure in `connection_made` aborted the callback before the connected event was set, delaying every connect by the full timeout.
@@ -17,6 +19,9 @@
 
 ### Connection recovery
 - Added **Reconnect** and **Connect Serial** buttons to the sidebar so a serial companion can be retried after the initial auto-connect fails. Reconnect (also `F5`) retries the last serial port, BLE address, or TCP endpoint; Connect Serial lists available ports and accepts a custom path/baudrate.
+
+### Documentation
+- Enabled GitHub Discussions and added a [wiki](https://github.com/ekollof/meshtui/wiki) documenting all features, plus mock screenshots (fictional demo data) in the README and on the project website.
 
 ## Version 0.2.11 (2026-08-14)
 
