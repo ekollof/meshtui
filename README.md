@@ -69,7 +69,8 @@ This allows you to review message delivery history and identify network issues.
 Questions, ideas, configuration tips, and general MeshCore chat are welcome in
 [GitHub Discussions](https://github.com/ekollof/meshtui/discussions). Use
 [GitHub Issues](https://github.com/ekollof/meshtui/issues) for reproducible bugs
-and concrete feature requests.
+and concrete feature requests. Long-form documentation lives in the
+[wiki](https://github.com/ekollof/meshtui/wiki).
 
 ## Installation
 
