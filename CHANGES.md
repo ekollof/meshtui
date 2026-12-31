@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### TCP proxy robustness
+- The proxy now honors its `auto_reconnect` / `reconnect_delay` / `max_reconnect_attempts` config (previously parsed but unused): a missing or dropped serial device is retried in the background while TCP clients stay connected, and the daemon exits nonzero after the attempt budget is exhausted. `max_clients` is enforced, TCP frame parsing resyncs on the frame marker, broadcasts no longer stall behind one slow client, and serial frames are dispatched in wire order through a queue.
+- Fixed a serial connect hang: an RTS ioctl failure in `connection_made` aborted the callback before the connected event was set, delaying every connect by the full timeout.
+
 ### Device Settings layout
 - Fixed fields overflowing off the right edge of the Device Settings tab (longitude was unreachable at any terminal size). Inputs now share their row width, rows stack vertically in compact mode, and the tab scrolls on short terminals (#15).
 

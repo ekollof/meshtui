@@ -144,6 +144,25 @@ class ProxyConfig:
                 f"Invalid listen_port {self.listen_port}. Must be 1-65535"
             )
 
+        # Validate client limit and reconnect settings
+        if self.max_clients < 0:
+            raise ValueError(
+                f"Invalid max_clients {self.max_clients}. Must be >= 0 (0 = unlimited)"
+            )
+        if self.reconnect_delay < 0:
+            raise ValueError(
+                f"Invalid reconnect_delay {self.reconnect_delay}. Must be >= 0"
+            )
+        if self.max_reconnect_attempts < 0:
+            raise ValueError(
+                f"Invalid max_reconnect_attempts {self.max_reconnect_attempts}. "
+                "Must be >= 0 (0 = infinite)"
+            )
+        if self.backend_type == "serial" and self.serial_baudrate <= 0:
+            raise ValueError(
+                f"Invalid serial_baudrate {self.serial_baudrate}. Must be > 0"
+            )
+
         # Validate log level
         valid_levels = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
         if self.log_level.upper() not in valid_levels:

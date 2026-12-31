@@ -26,9 +26,13 @@ class SerialProtocol(asyncio.Protocol):
         self.backend.transport = transport
         logger.debug("Serial port opened")
 
-        # Set RTS low if possible
+        # Set RTS low if possible. Some adapters/PTYs reject the ioctl;
+        # that must not abort the connection before we signal success.
         if isinstance(transport, serial_asyncio.SerialTransport) and transport.serial:
-            transport.serial.rts = False
+            try:
+                transport.serial.rts = False
+            except OSError as e:
+                logger.debug(f"Could not clear RTS: {e}")
 
         self.backend._connected_event.set()
 
@@ -39,17 +43,19 @@ class SerialProtocol(asyncio.Protocol):
     def connection_lost(self, exc):
         """Called when serial port is closed."""
         logger.debug("Serial port closed")
+        self.backend.transport = None
         self.backend._connected_event.clear()
 
         if exc:
             logger.error(f"Serial connection lost with error: {exc}")
+        self.backend._notify_disconnect()
 
 
 class SerialBackend(Backend):
     """Serial port backend using pyserial.
 
     Implements the MeshCore framing protocol:
-    - Start byte: 0x3C
+    - Start byte: 0x3E device→host (0x3C accepted from older firmware)
     - Size: 2 bytes, little-endian
     - Payload: Variable length
     """
@@ -65,6 +71,13 @@ class SerialBackend(Backend):
         self.baudrate = baudrate
         self.transport = None
         self.frame_callback: Optional[Callable[[bytes], Awaitable[None]]] = None
+        self.disconnect_callback = None
+
+        # Inbound frames are dispatched through a queue by a single task so
+        # callbacks stay in wire order and are never garbage-collected while
+        # pending (bare asyncio.create_task() per frame can do both).
+        self._frame_queue: asyncio.Queue = asyncio.Queue()
+        self._dispatch_task: Optional[asyncio.Task] = None
 
         # Frame parsing state (matches current meshcore serial_cx)
         self.header = b""
@@ -84,6 +97,10 @@ class SerialBackend(Backend):
         """
         try:
             self._connected_event.clear()
+            # Drop any partial frame left over from a previous session.
+            self.header = b""
+            self.inframe = b""
+            self.frame_expected_size = 0
 
             logger.info(f"Connecting to serial port: {self.port}")
 
@@ -97,6 +114,7 @@ class SerialBackend(Backend):
 
             # Wait for connection_made callback
             await asyncio.wait_for(self._connected_event.wait(), timeout=5.0)
+            self._ensure_dispatch_task()
 
             logger.info(f"Serial connection established: {self.port}")
             return True
@@ -110,11 +128,53 @@ class SerialBackend(Backend):
 
     async def disconnect(self):
         """Close serial port."""
+        if self._dispatch_task is not None:
+            self._dispatch_task.cancel()
+            try:
+                await self._dispatch_task
+            except asyncio.CancelledError:
+                pass
+            self._dispatch_task = None
+        while not self._frame_queue.empty():
+            try:
+                self._frame_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
         if self.transport:
             self.transport.close()
             self.transport = None
             self._connected_event.clear()
             logger.info("Serial connection closed")
+
+    def _notify_disconnect(self):
+        """Notify the registered callback that the connection was lost."""
+        if self.disconnect_callback is not None:
+            try:
+                self.disconnect_callback()
+            except Exception as e:
+                logger.error(f"Error in disconnect callback: {e}")
+
+    def _ensure_dispatch_task(self):
+        """Start the frame dispatcher task if it is not already running."""
+        if self._dispatch_task is None or self._dispatch_task.done():
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            self._dispatch_task = loop.create_task(self._dispatch_loop())
+
+    async def _dispatch_loop(self):
+        """Deliver queued frames to the callback, one at a time, in order."""
+        while True:
+            frame = await self._frame_queue.get()
+            try:
+                if self.frame_callback is not None:
+                    await self.frame_callback(frame)
+            except Exception as e:
+                logger.error(f"Error in frame callback: {e}")
+            finally:
+                self._frame_queue.task_done()
 
     def handle_rx(self, data: bytes):
         """Parse incoming serial data into frames.
@@ -163,8 +223,8 @@ class SerialBackend(Backend):
         self.inframe = self.inframe + data[:remaining]
         leftover = data[remaining:]
 
-        if self.frame_callback is not None:
-            asyncio.create_task(self.frame_callback(self.inframe))
+        self._frame_queue.put_nowait(self.inframe)
+        self._ensure_dispatch_task()
 
         self.header = b""
         self.inframe = b""

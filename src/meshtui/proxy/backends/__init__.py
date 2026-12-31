@@ -7,6 +7,14 @@ from typing import Callable, Awaitable
 class Backend(ABC):
     """Abstract backend interface for MeshCore device connections."""
 
+    # Optional: called (synchronously) when an established connection is lost
+    # outside of disconnect(), e.g. a USB device being unplugged.
+    disconnect_callback = None
+
+    def set_disconnect_callback(self, callback):
+        """Set callback invoked when the device connection is lost."""
+        self.disconnect_callback = callback
+
     @abstractmethod
     async def connect(self) -> bool:
         """Connect to device.

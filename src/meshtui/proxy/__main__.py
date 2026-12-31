@@ -175,8 +175,9 @@ Examples:
         loop.add_signal_handler(sig, lambda s=sig: signal_handler(s))
 
     # Run proxy
+    started = False
     try:
-        loop.run_until_complete(proxy.start())
+        started = loop.run_until_complete(proxy.start())
     except KeyboardInterrupt:
         logger.info("Keyboard interrupt received")
     except Exception as e:
@@ -184,6 +185,11 @@ Examples:
         sys.exit(1)
     finally:
         loop.close()
+
+    if not started:
+        # Never connected to the device (reconnect budget exhausted or
+        # auto-reconnect disabled): report failure to the caller/systemd.
+        sys.exit(1)
 
 
 if __name__ == '__main__':

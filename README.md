@@ -521,7 +521,8 @@ The MeshCore TCP Proxy allows you to expose USB Serial or BLE-connected MeshCore
 ### Features
 
 - **Companion framing** - Host→device `0x3C`, device→host `0x3E` (same as MeshCore serial/BLE/TCP)
-- **Multi-client support** - Multiple meshtui instances can connect simultaneously
+- **Multi-client support** - Multiple meshtui instances can connect simultaneously (capped by `max_clients`)
+- **Automatic reconnect** - If the serial device is missing or drops, the proxy retries per `auto_reconnect` / `reconnect_delay` / `max_reconnect_attempts` while TCP clients stay connected; it exits nonzero after the attempt budget is exhausted
 - **Remote access** - Access locally-connected devices over network
 - **TCP testing** - Test TCP connectivity without WiFi firmware
 

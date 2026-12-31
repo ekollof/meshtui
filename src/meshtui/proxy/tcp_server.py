@@ -4,7 +4,7 @@ import asyncio
 import logging
 from typing import Dict, Optional, Callable, Awaitable
 
-from .framing import DEVICE_TO_HOST, HOST_TO_DEVICE, encode_frame
+from .framing import DEVICE_TO_HOST, encode_frame, parse_frames
 
 logger = logging.getLogger("meshcore.proxy.tcp")
 
@@ -20,7 +20,9 @@ class TCPServer:
         self,
         host: str,
         port: int,
-        frame_callback: Optional[Callable[[bytes], Awaitable[None]]] = None
+        frame_callback: Optional[Callable[[bytes], Awaitable[None]]] = None,
+        max_clients: int = 0,
+        broadcast_timeout: float = 5.0,
     ):
         """Initialize TCP server.
 
@@ -28,10 +30,15 @@ class TCPServer:
             host: Listen address (0.0.0.0 = all interfaces)
             port: Listen port
             frame_callback: Callback for frames received from clients
+            max_clients: Maximum concurrent clients (0 = unlimited)
+            broadcast_timeout: Seconds to wait for a slow client before
+                dropping it during broadcast
         """
         self.host = host
         self.port = port
         self.frame_callback = frame_callback
+        self.max_clients = max_clients
+        self.broadcast_timeout = broadcast_timeout
         self.server = None
         self.clients: Dict[asyncio.StreamReader, asyncio.StreamWriter] = {}
 
@@ -83,22 +90,35 @@ class TCPServer:
         addr = writer.get_extra_info('peername')
         logger.info(f"New client connected: {addr}")
 
+        if self.max_clients and len(self.clients) >= self.max_clients:
+            logger.warning(
+                f"Rejecting client {addr}: already at "
+                f"max_clients={self.max_clients}"
+            )
+            try:
+                writer.close()
+                await writer.wait_closed()
+            except Exception:
+                pass
+            return
+
         self.clients[reader] = writer
 
         try:
+            # Buffer + parse_frames resyncs on the frame marker, so split,
+            # coalesced, or slightly garbled streams recover instead of
+            # dropping the client at the first bad byte.
+            buffer = b""
             while True:
-                # Read one complete frame from client
-                frame = await self._read_frame(reader)
-
-                if not frame:
-                    # Client disconnected
+                chunk = await reader.read(4096)
+                if not chunk:
                     break
 
-                logger.debug(f"Received frame from {addr}: {len(frame)} bytes")
-
-                # Forward to backend via callback
-                if self.frame_callback:
-                    await self.frame_callback(frame)
+                frames, buffer = parse_frames(buffer + chunk)
+                for frame in frames:
+                    logger.debug(f"Received frame from {addr}: {len(frame)} bytes")
+                    if self.frame_callback:
+                        await self.frame_callback(frame)
 
         except asyncio.IncompleteReadError:
             logger.info(f"Client {addr} disconnected (incomplete read)")
@@ -119,50 +139,21 @@ class TCPServer:
 
             logger.info(f"Client disconnected: {addr}")
 
-    async def _read_frame(self, reader: asyncio.StreamReader) -> Optional[bytes]:
-        """Read one complete frame from TCP client.
-
-        Frame format (host → device, same as MeshCore TCP send()):
-        - 0x3C (1 byte)
-        - Size (2 bytes, little-endian)
-        - Payload (size bytes)
-
-        Args:
-            reader: Stream reader
-
-        Returns:
-            Frame payload (without header), or None if EOF
-        """
+    async def _drop_client(self, reader, writer):
+        """Forget and close a client connection."""
+        if reader in self.clients:
+            del self.clients[reader]
         try:
-            # Read header (3 bytes)
-            header = await reader.readexactly(3)
-
-            if len(header) == 0:
-                return None
-
-            # Clients send host→device frames (0x3C). Accept 0x3E as well
-            # so a misframed client is not silently dropped.
-            if header[0] not in (HOST_TO_DEVICE, DEVICE_TO_HOST):
-                logger.error(f"Invalid frame start marker: 0x{header[0]:02x}")
-                return None
-
-            # Parse size (little-endian)
-            size = int.from_bytes(header[1:3], byteorder="little")
-
-            # Read payload
-            payload = await reader.readexactly(size)
-
-            return payload
-
-        except asyncio.IncompleteReadError:
-            # Client disconnected mid-frame
-            return None
+            writer.close()
+            await writer.wait_closed()
+        except Exception:
+            pass
 
     async def broadcast_frame(self, frame: bytes):
         """Send frame to all connected clients.
 
-        Args:
-            frame: Frame payload (without 0x3C header)
+        Clients are written to concurrently each with a drain timeout, so
+        one slow or dead client cannot stall delivery to the others.
         """
         if not self.clients:
             logger.debug("No clients connected, frame not sent")
@@ -174,21 +165,19 @@ class TCPServer:
 
         logger.debug(f"Broadcasting frame to {len(self.clients)} client(s): {len(frame)} bytes")
 
-        # Send to all clients
-        for reader, writer in list(self.clients.items()):
-            try:
-                writer.write(pkt)
-                await writer.drain()
-            except Exception as e:
-                logger.error(f"Failed to send to client: {e}")
-                # Remove dead client
-                if reader in self.clients:
-                    del self.clients[reader]
-                try:
-                    writer.close()
-                    await writer.wait_closed()
-                except Exception:
-                    pass
+        async def _send(writer):
+            writer.write(pkt)
+            await asyncio.wait_for(writer.drain(), timeout=self.broadcast_timeout)
+
+        items = list(self.clients.items())
+        results = await asyncio.gather(
+            *(_send(writer) for _, writer in items),
+            return_exceptions=True,
+        )
+        for (reader, writer), result in zip(items, results):
+            if isinstance(result, Exception):
+                logger.error(f"Failed to send to client: {result}")
+                await self._drop_client(reader, writer)
 
     def set_frame_callback(self, callback: Callable[[bytes], Awaitable[None]]):
         """Set callback for frames received from clients.
