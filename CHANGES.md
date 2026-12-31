@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Device Settings layout
+- Fixed fields overflowing off the right edge of the Device Settings tab (longitude was unreachable at any terminal size). Inputs now share their row width, rows stack vertically in compact mode, and the tab scrolls on short terminals (#15).
+
 ### BLE pairing
 - Reworked the BLE connection dialog into a two-step flow: pick a device, then enter the PIN in a focused prompt. The PIN field is no longer buried below the scan list, and **No PIN** / **Esc** make already-paired devices and backtracking straightforward.
 

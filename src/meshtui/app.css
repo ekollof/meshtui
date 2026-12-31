@@ -414,6 +414,24 @@ TextArea:focus {
     color: $text-muted;
 }
 
+/* Device Settings tab: inputs share each row instead of claiming 100% width */
+#settings-container .label {
+    width: 16;
+}
+
+#settings-container Input {
+    width: 1fr;
+    min-width: 4;
+}
+
+#settings-container Button {
+    min-width: 0;
+}
+
+#settings-status-area {
+    height: 10;
+}
+
 #scan-status,
 #pair-status {
     margin: 1 0;
@@ -670,6 +688,11 @@ App.compact #node-status-area {
 App.compact #contact-details-row {
     layout: vertical;
     margin: 0;
+}
+
+App.compact #settings-container Horizontal {
+    layout: vertical;
+    height: auto;
 }
 
 App.compact #contact-details-column,

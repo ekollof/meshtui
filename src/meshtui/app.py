@@ -349,8 +349,8 @@ class MeshTUI(App):
                                 )
 
                     with TabPane("Device Settings", id="settings-tab"):
-                        # Device configuration area
-                        with Vertical(id="settings-container"):
+                        # Device configuration area (scrollable on short terminals)
+                        with VerticalScroll(id="settings-container"):
                             yield Static("Device Configuration", id="settings-header")
                             yield Static(
                                 "Configure your connected MeshCore device",
