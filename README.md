@@ -8,6 +8,10 @@ MeshTUI is a comprehensive terminal user interface (TUI) client for MeshCore dev
 
 Unlike the command-line `meshcore-cli`, MeshTUI offers a rich visual interface with real-time updates, persistent message history, contact management, device configuration, and full node administration capabilities all in one terminal window.
 
+![MeshTUI chat interface with contacts, channels, and delivery status](docs/screenshot.png)
+
+*Chat interface with fictional demo data.*
+
 ## Features
 
 - **Real-time chat interface** with contacts and channels
