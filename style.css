@@ -240,6 +240,73 @@ nav .container {
     border-radius: 0.25rem;
 }
 
+.screenshot-caption {
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    margin-top: 0.75rem;
+}
+
+/* Screenshots Section */
+.screenshots {
+    padding: 6rem 0;
+    background: var(--darker-bg);
+}
+
+.screenshots h2 {
+    text-align: center;
+    font-size: 3rem;
+    margin-bottom: 1rem;
+}
+
+.screenshots-intro {
+    text-align: center;
+    color: var(--text-secondary);
+    max-width: 720px;
+    margin: 0 auto 3rem;
+}
+
+.screenshots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 2rem;
+}
+
+.screenshot-card {
+    background: var(--card-bg);
+    border-radius: 1rem;
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+    transition: all 0.3s;
+}
+
+.screenshot-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--primary-color);
+    box-shadow: 0 10px 30px rgba(0, 212, 170, 0.1);
+}
+
+.screenshot-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.screenshot-card figcaption {
+    padding: 1.25rem 1.5rem;
+}
+
+.screenshot-card h3 {
+    font-size: 1.25rem;
+    margin-bottom: 0.4rem;
+}
+
+.screenshot-card p {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
 /* Features Section */
 .features {
     padding: 6rem 0;
@@ -609,10 +676,15 @@ footer {
     }
 
     .features h2,
+    .screenshots h2,
     .installation h2,
     .usage h2,
     .documentation h2 {
         font-size: 2rem;
+    }
+
+    .screenshots-grid {
+        grid-template-columns: 1fr;
     }
 
     .usage-grid {

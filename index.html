@@ -18,6 +18,7 @@
                 </div>
                 <div class="nav-links">
                     <a href="#features">Features</a>
+                    <a href="#screenshots">Screenshots</a>
                     <a href="#installation">Install</a>
                     <a href="#usage">Usage</a>
                     <a href="#docs">Docs</a>
@@ -54,7 +55,8 @@
                             <span class="terminal-title">meshtui - Connected via Serial</span>
                         </div>
                         <div class="terminal-body">
-                            <img src="meshtui-screenshot.svg" alt="MeshTUI Screenshot" class="screenshot-image">
+                            <img src="screenshots/chat.png" alt="MeshTUI chat interface with contacts, channels, and message delivery status" class="screenshot-image">
+                            <p class="screenshot-caption">Chat interface with fictional demo data.</p>
                         </div>
                     </div>
                 </div>
@@ -111,6 +113,51 @@
                         <h3>TCP Proxy <span class="experimental">EXPERIMENTAL</span></h3>
                         <p>Expose Serial/BLE devices over TCP for remote access. Test TCP mode without WiFi firmware.</p>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Screenshots Section -->
+        <section id="screenshots" class="screenshots">
+            <div class="container">
+                <h2>Screenshots</h2>
+                <p class="screenshots-intro">Mock-ups rendered from the real TUI with fictional demo data — no real stations, keys, or messages.</p>
+                <div class="screenshots-grid">
+                    <figure class="screenshot-card">
+                        <img src="screenshots/ble-pairing.png" alt="BLE pairing dialog with a focused PIN prompt" loading="lazy">
+                        <figcaption>
+                            <h3>BLE Pairing</h3>
+                            <p>Two-step pairing: pick a device, then enter the PIN in a focused prompt — or connect without one if already paired.</p>
+                        </figcaption>
+                    </figure>
+                    <figure class="screenshot-card">
+                        <img src="screenshots/serial-connect.png" alt="Serial connection dialog listing detected ports with baudrate selection" loading="lazy">
+                        <figcaption>
+                            <h3>Serial Connection</h3>
+                            <p>Pick a detected serial port or type a path, and set the baudrate — reachable any time via Connect Serial or the Reconnect button.</p>
+                        </figcaption>
+                    </figure>
+                    <figure class="screenshot-card">
+                        <img src="screenshots/device-settings.png" alt="Device Settings tab with radio parameters and latitude/longitude fields" loading="lazy">
+                        <figcaption>
+                            <h3>Device Settings</h3>
+                            <p>Device name, TX power, radio parameters (frequency, bandwidth, spreading factor, coding rate), and coordinates.</p>
+                        </figcaption>
+                    </figure>
+                    <figure class="screenshot-card">
+                        <img src="screenshots/node-management.png" alt="Node Management tab with command reference, repeater login, and status output" loading="lazy">
+                        <figcaption>
+                            <h3>Node Management</h3>
+                            <p>Administer repeaters and room servers: login, send commands, and request status, with a built-in command cheat sheet.</p>
+                        </figcaption>
+                    </figure>
+                    <figure class="screenshot-card">
+                        <img src="screenshots/contact-info.png" alt="Contact Info tab showing contact details, traced network path, and notes" loading="lazy">
+                        <figcaption>
+                            <h3>Contact Info</h3>
+                            <p>Contact details, traced network path, local notes, ping, and delete — all in one tab.</p>
+                        </figcaption>
+                    </figure>
                 </div>
             </div>
         </section>
@@ -235,6 +282,11 @@ meshcore-tcp-proxy --serial /dev/ttyUSB0 --debug --log-frames</code></pre>
             <div class="container">
                 <h2>Documentation</h2>
                 <div class="docs-grid">
+                    <a href="https://github.com/ekollof/meshtui/wiki" class="doc-card" target="_blank">
+                        <div class="doc-icon">🧭</div>
+                        <h3>Wiki</h3>
+                        <p>Feature-by-feature documentation: connections, chat, channels, device settings, and troubleshooting</p>
+                    </a>
                     <a href="https://github.com/ekollof/meshtui/blob/master/README.md" class="doc-card" target="_blank">
                         <div class="doc-icon">📖</div>
                         <h3>README</h3>
