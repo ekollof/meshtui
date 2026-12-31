@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## Version 0.2.13 (2026-12-31)
+
+### Packaging
+- Fixed the screenshot image on the PyPI project page: the README used a relative image path, which resolves to an HTML page on PyPI. It now uses an absolute raw-content URL. Released as 0.2.13 because published PyPI versions are immutable.
+
 ## Version 0.2.12 (2026-12-31)
 
 ### TCP proxy robustness
